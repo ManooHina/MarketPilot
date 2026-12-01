@@ -1,0 +1,38 @@
+name: MarketPilot checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: marketpilot_test
+          POSTGRES_USER: migration_owner
+          POSTGRES_PASSWORD: ci_owner_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U migration_owner -d marketpilot_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://marketpilot_app:ci_app_fixture@localhost:5432/marketpilot_test
+      TEST_OWNER_DATABASE_URL: postgresql://migration_owner:ci_owner_fixture@localhost:5432/marketpilot_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Apply schema
+        run: |
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE ROLE marketpilot_app LOGIN PASSWORD 'ci_app_fixture'"
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/001_core.sql
+      - run: npm test
