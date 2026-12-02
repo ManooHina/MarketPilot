@@ -1,5 +1,9 @@
 # Agent specifications
 
+## Implemented execution path
+
+The twelve profiles requested in the implementation command ship in the Control Center. Every profile starts disabled with catalog access off. Local runs produce a deterministic report over up to 50 company SKUs. Inventory reports include only quantities at or below five in that sample. OpenAI runs use the selected profile instructions and permitted catalog facts to draft a response. The model does not call external tools. The Workflow Supervisor profile drafts routing suggestions. Durable routing and dispatch remain pending.
+
 Planned capabilities. All invocations carry tenant, optional brand, task ID, agent identity, allowed operations and execution budget. Every result records sources, latency, model usage, confidence, policy outcome and any error.
 
 - Marketing Director proposes cross-channel plans and delegates via the supervisor.

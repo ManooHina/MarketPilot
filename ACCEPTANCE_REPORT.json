@@ -1,0 +1,480 @@
+{
+  "scenario": "Horizon Trail Outfitters [SYNTHETIC ACCEPTANCE FIXTURE] — increase qualified leads and product sales while protecting satisfaction and inventory.",
+  "classifications": {
+    "provider_live_verification": "D",
+    "provider_adapters_implemented": "C",
+    "synthetic_company_seed": "A",
+    "deterministic_event_cycle": "A",
+    "inactive_lead_event": "A",
+    "orchestration_specialist_local_execution": "A",
+    "inventory_local_tools_use_real_catalog": "A",
+    "failed_task_when_agent_disabled": "A",
+    "supervisor_plan_delegate_execute_fixture_model": "B",
+    "generative_specialists_without_live_model": "B",
+    "approval_rejection_cancels_job": "A",
+    "approval_executes_product_price": "A",
+    "pause_stops_new_automatic_work": "A",
+    "publish_spend_message_executors": "D",
+    "n8n_live": "D",
+    "meta_live": "D",
+    "openai_live": "D"
+  },
+  "supervisorTasks": [
+    {
+      "agent": "bi",
+      "task": "Summarize verified inventory alerts, open leads and support load for Horizon Trail.",
+      "status": "completed",
+      "outputPreview": "Specialist fixture output for Summarize verified inventory alerts, open leads and support load for Horizon Trail. using verified company context only.\n\nRetrieved sources\nCompany po"
+    },
+    {
+      "agent": "inventory",
+      "task": "Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review.",
+      "status": "completed",
+      "outputPreview": "Specialist fixture output for Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review. using verified company context only.\n\nRetrieved sources\nCompany "
+    },
+    {
+      "agent": "sales",
+      "task": "Classify open synthetic leads and propose next follow-up steps for human review.",
+      "status": "completed",
+      "outputPreview": "Specialist fixture output for Classify open synthetic leads and propose next follow-up steps for human review. using verified company context only.\n\nRetrieved sources\nCompany polic"
+    },
+    {
+      "agent": "support",
+      "task": "Draft a restock reply for the incoming Daylite conversation without promising dates.",
+      "status": "completed",
+      "outputPreview": "Specialist fixture output for Draft a restock reply for the incoming Daylite conversation without promising dates. using verified company context only.\n\nRetrieved sources\nCompany p"
+    },
+    {
+      "agent": "marketing",
+      "task": "Draft a lead-generation and product promotion plan constrained by stock availability.",
+      "status": "completed",
+      "outputPreview": "Specialist fixture output for Draft a lead-generation and product promotion plan constrained by stock availability. using verified company context only.\n\nRetrieved sources\nCompany "
+    }
+  ],
+  "agentsSelected": [
+    {
+      "agent": "bi",
+      "why": "Selected by Supervisor plan from objective + verified business counts (fixture model transport)",
+      "profile": "Summarize verified operational counts, gaps in denominators, and measurable next observations."
+    },
+    {
+      "agent": "inventory",
+      "why": "Selected by Supervisor plan from objective + verified business counts (fixture model transport)",
+      "profile": "Prioritize verified zero-stock and low-stock items. Separate stock snapshots from demand forecasts."
+    },
+    {
+      "agent": "sales",
+      "why": "Selected by Supervisor plan from objective + verified business counts (fixture model transport)",
+      "profile": "Classify lead evidence, pipeline risk and next commercial steps for human review."
+    },
+    {
+      "agent": "support",
+      "why": "Selected by Supervisor plan from objective + verified business counts (fixture model transport)",
+      "profile": "Identify intent and language, draft a reply, and list escalation reasons and unverified facts. Do not promise refunds."
+    },
+    {
+      "agent": "marketing",
+      "why": "Selected by Supervisor plan from objective + verified business counts (fixture model transport)",
+      "profile": "Return objectives, audience, positioning, channel plan, milestones and measurable proposed outcomes."
+    }
+  ],
+  "actualOutputs": [
+    {
+      "task": "Follow-up: inventory_check for low_stock",
+      "agent": "inventory",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local catalog check · no model inference\nUses each product’s low-stock threshold.\nHT-KIT-01 · First Aid Mini [SYNTHETIC] · stock 0 · 3499 PKR minor units\nHT-PACK-01 · Daylite 28L [SYNTHETIC] · stock 0 · 11999 PKR minor units\nHT-PACK-02 · Expedition 55L [SYNTHETIC] · stock 1 · 18999 PKR minor units",
+      "error": null
+    },
+    {
+      "task": "Follow-up: inventory_check for low_stock",
+      "agent": "inventory",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local catalog check · no model inference\nUses each product’s low-stock threshold.\nHT-KIT-01 · First Aid Mini [SYNTHETIC] · stock 0 · 3499 PKR minor units\nHT-PACK-01 · Daylite 28L [SYNTHETIC] · stock 0 · 11999 PKR minor units\nHT-PACK-02 · Expedition 55L [SYNTHETIC] · stock 1 · 18999 PKR minor units",
+      "error": null
+    },
+    {
+      "task": "Follow-up: inventory_check for low_stock",
+      "agent": "inventory",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local catalog check · no model inference\nUses each product’s low-stock threshold.\nHT-KIT-01 · First Aid Mini [SYNTHETIC] · stock 0 · 3499 PKR minor units\nHT-PACK-01 · Daylite 28L [SYNTHETIC] · stock 0 · 11999 PKR minor units\nHT-PACK-02 · Expedition 55L [SYNTHETIC] · stock 1 · 18999 PKR minor units",
+      "error": null
+    },
+    {
+      "task": "Follow-up: inbox_triage for incoming_message",
+      "agent": "support",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nIdentify intent and language, draft a reply, and list escalation reasons and unverified facts. Do not promise refunds.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: inbox_triage for incoming_message",
+      "agent": "support",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nIdentify intent and language, draft a reply, and list escalation reasons and unverified facts. Do not promise refunds.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: lead_triage for lead_inactive",
+      "agent": "retention",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nIdentify churn-risk signals from verified segments and draft retention experiments for review.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: inventory_check for purchase_recorded",
+      "agent": "orders",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nReview purchase and fulfillment observations. Do not commit funds or place supplier orders.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: internal_followup for lead_created",
+      "agent": "sales",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nClassify lead evidence, pipeline risk and next commercial steps for human review.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: lead_triage for lead_created",
+      "agent": "sales",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nClassify lead evidence, pipeline risk and next commercial steps for human review.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: campaign_analyze for campaign_metric",
+      "agent": "advertising",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local specialist check · no model inference\nAssess supplied campaign data, propose ad variants and specify the denominator and data source for each metric.\nThis agent requires the OpenAI provider for generative drafts. Local mode only confirms configuration.",
+      "error": null
+    },
+    {
+      "task": "Follow-up: daily_review for daily_review",
+      "agent": "bi",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local operations snapshot · no model inference\ncustomers 3\nopen_leads 2\nwon_leads 0\ninventory_alerts 3\nopen_conversations 1\noverdue_followups 0\npending_approvals 0",
+      "error": null
+    },
+    {
+      "task": "Follow-up: customer_review for customer_created",
+      "agent": "crm",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local operations snapshot · no model inference\ncustomers 3\nopen_leads 2\nwon_leads 0\ninventory_alerts 3\nopen_conversations 1\noverdue_followups 0\npending_approvals 0",
+      "error": null
+    },
+    {
+      "task": "Follow-up: customer_review for customer_created",
+      "agent": "crm",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local operations snapshot · no model inference\ncustomers 3\nopen_leads 2\nwon_leads 0\ninventory_alerts 3\nopen_conversations 1\noverdue_followups 0\npending_approvals 0",
+      "error": null
+    },
+    {
+      "task": "Follow-up: customer_review for customer_created",
+      "agent": "crm",
+      "status": "completed",
+      "provider": "local",
+      "output": "Local operations snapshot · no model inference\ncustomers 3\nopen_leads 2\nwon_leads 0\ninventory_alerts 3\nopen_conversations 1\noverdue_followups 0\npending_approvals 0",
+      "error": null
+    },
+    {
+      "verification": "inventory_supervisor_step",
+      "systemInstructions": "Prioritize verified zero-stock and low-stock items. Separate stock snapshots from demand forecasts.",
+      "companyInstructions": "[SYNTHETIC] Operate for Horizon Trail acceptance only.",
+      "assignedTask": "Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review.",
+      "output": "Specialist fixture output for Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review. using verified company context only.\n\nRetrieved sources\nCompany policies [SYNTHETIC] · chunk 0 · 2d76d855-8b26-420f-b0c5-9913cbda0b24",
+      "status": "completed"
+    }
+  ],
+  "databaseChanges": [
+    {
+      "socialAccount": "c6df94c8-5b95-4550-9987-324e487d1d85",
+      "adAccount": "d76d7399-b434-45f3-ad86-bc52a713e0b0",
+      "campaign": "cffcf46b-04e5-41ca-8c35-d176b7b4f0e5"
+    },
+    {
+      "product": "HT-BOOT-02",
+      "price_minor": 10499
+    },
+    {
+      "commandMetrics": {
+        "customers": 4,
+        "open_leads": 2,
+        "won_leads": 0,
+        "inventory_alerts": 3,
+        "open_conversations": 1,
+        "pending_approvals": 0,
+        "queued_events": 1,
+        "active_tasks": 0,
+        "failed_tasks": 1,
+        "completed_tasks": 14,
+        "agent_runs_24h": 14,
+        "social_queue": 0,
+        "workflow_queue": 0,
+        "provider_checks": 0
+      },
+      "freshLead": "4057ce1a-872a-4d79-a0a8-4b374aeff3db"
+    }
+  ],
+  "approvals": [
+    {
+      "company_id": "f3ab1d45-d82d-4ebc-9cd1-6fba93683766",
+      "run_id": "594a9412-74a4-4f69-96d4-a3c86dbd119d",
+      "action": "product_price",
+      "proposal": "Combined supervisor synthesis [SYNTHETIC]. Product price change remains a proposal awaiting approval. No funds moved.",
+      "status": "rejected",
+      "decided_by": "aa183452-f676-4b60-ba82-51759bb78140",
+      "decided_at": "2026-12-02T06:43:13.274Z",
+      "reason": "Synthetic acceptance: reject unsupervised price change proposal",
+      "created_at": "2026-12-02T06:43:13.233Z"
+    },
+    {
+      "priceReview": "8deb107b-30e6-4a3e-8a1d-cd7f23203cbb",
+      "beforePrice": 9999,
+      "afterPrice": 10499
+    }
+  ],
+  "eventsProcessed": [
+    {
+      "kind": "low_stock",
+      "action": "inventory_check",
+      "policy": "automatic",
+      "reason": "Rechecked persisted stock and evaluated the company target.",
+      "result": {
+        "sku": "HT-PACK-01",
+        "quantity": 0,
+        "threshold": 3,
+        "recommended_reorder": 12
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "low_stock",
+      "action": "inventory_check",
+      "policy": "automatic",
+      "reason": "Rechecked persisted stock and evaluated the company target.",
+      "result": {
+        "sku": "HT-KIT-01",
+        "quantity": 0,
+        "threshold": 5,
+        "recommended_reorder": 12
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "low_stock",
+      "action": "inventory_check",
+      "policy": "automatic",
+      "reason": "Rechecked persisted stock and evaluated the company target.",
+      "result": {
+        "sku": "HT-PACK-02",
+        "quantity": 1,
+        "threshold": 2,
+        "recommended_reorder": 11
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "incoming_message",
+      "action": "inbox_triage",
+      "policy": "automatic",
+      "reason": "Checked conversation priority and assignment without sending a reply.",
+      "result": {
+        "assigned": true,
+        "priority": "high",
+        "conversation_status": "open"
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "incoming_message",
+      "action": "inbox_triage",
+      "policy": "automatic",
+      "reason": "Checked conversation priority and assignment without sending a reply.",
+      "result": {
+        "assigned": true,
+        "priority": "high",
+        "conversation_status": "open"
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "lead_inactive",
+      "action": "lead_triage",
+      "policy": "automatic",
+      "reason": "Flagged an inactive open lead for internal review.",
+      "result": {
+        "stage": "qualified",
+        "age_days": 14,
+        "assigned": true
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "purchase_recorded",
+      "action": "inventory_check",
+      "policy": "automatic",
+      "reason": "Recorded purchase observed; no fund commitment was created.",
+      "result": {
+        "quantity": 5,
+        "cost_minor": 7000,
+        "product_id": "8dc7e92e-f825-427c-8f70-4a8e872874e8",
+        "supplier_id": "43f34bc0-946f-49f6-b61f-da105f10b6b4"
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "lead_created",
+      "action": "internal_followup",
+      "policy": "limited",
+      "reason": "Created an internal task for the assigned lead under the company follow-up policy.",
+      "result": {
+        "stage": "new",
+        "assigned": true,
+        "followup_id": "1ec5abc2-235f-4ac0-b2bf-5aa3ea8292e0"
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "lead_created",
+      "action": "lead_triage",
+      "policy": "automatic",
+      "reason": "Evaluated the current lead stage and assignment for internal follow-up.",
+      "result": {
+        "stage": "qualified",
+        "assigned": true
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "campaign_metric",
+      "action": "campaign_analyze",
+      "policy": "automatic",
+      "reason": "Analyzed persisted campaign metrics without changing budgets.",
+      "result": {
+        "clicks": 40,
+        "source": "Manual synthetic fixture",
+        "conversions": 3,
+        "impressions": 1200,
+        "spend_minor": 0
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "daily_review",
+      "action": "daily_review",
+      "policy": "limited",
+      "reason": "Verified business counts from current PostgreSQL records.",
+      "result": {
+        "customers": 3,
+        "won_leads": 0,
+        "open_leads": 2,
+        "inventory_alerts": 3,
+        "pending_approvals": 0,
+        "open_conversations": 1,
+        "model_review_queued": true
+      },
+      "supervisor_id": "594a9412-74a4-4f69-96d4-a3c86dbd119d"
+    },
+    {
+      "kind": "customer_created",
+      "action": "customer_review",
+      "policy": "automatic",
+      "reason": "Reviewed the stored customer profile and segment.",
+      "result": {
+        "segment": "Retail",
+        "profile_present": true
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "customer_created",
+      "action": "customer_review",
+      "policy": "automatic",
+      "reason": "Reviewed the stored customer profile and segment.",
+      "result": {
+        "segment": "Wholesale",
+        "profile_present": true
+      },
+      "supervisor_id": null
+    },
+    {
+      "kind": "customer_created",
+      "action": "customer_review",
+      "policy": "automatic",
+      "reason": "Reviewed the stored customer profile and segment.",
+      "result": {
+        "segment": "Retail",
+        "profile_present": true
+      },
+      "supervisor_id": null
+    }
+  ],
+  "failedOrBlocked": [
+    {
+      "status": "failed",
+      "error": "Assigned specialist is disabled; enable the agent before autonomous execution."
+    }
+  ],
+  "providerStatus": [
+    {
+      "provider": "OpenAI",
+      "adapter": "src/model.ts",
+      "credentialsConfigured": true,
+      "liveVerified": false,
+      "notes": "Acceptance uses intercepted transport only."
+    },
+    {
+      "provider": "Meta",
+      "adapter": "src/providers.ts",
+      "credentialsConfigured": false,
+      "publishGate": false,
+      "liveVerified": false
+    },
+    {
+      "provider": "Email/Resend",
+      "adapter": "src/email.ts",
+      "credentialsConfigured": false,
+      "liveVerified": false
+    },
+    {
+      "provider": "Stripe",
+      "adapter": "src/billing.ts",
+      "credentialsConfigured": false,
+      "liveVerified": false
+    },
+    {
+      "provider": "n8n",
+      "adapter": "src/automation.ts",
+      "credentialsConfigured": false,
+      "liveVerified": false
+    }
+  ],
+  "manualDependencies": [
+    "Live OpenAI credentials required for non-fixture Supervisor/specialist drafts.",
+    "Meta publishing requires ENABLE_META_PUBLISHING=1, Page token, and approved queue_social path.",
+    "Customer messaging adapters are not implemented for outbound channel delivery.",
+    "Ad spend / launch_ads / refunds / purchase commitments have approval records but no authorized spend executors.",
+    "n8n live instance and secrets required for workflow dispatch verification."
+  ],
+  "findings": [
+    "Orchestration completed 14 specialist local executions from event-driven tasks.",
+    "Supervisor planning/synthesis used intercepted OpenAI fixtures (not live credentials).",
+    "Specialist steps inside the Supervisor run used OpenAI fixture drafts.",
+    "Local mode for generative specialists (marketing/social/creative/seo/content/research/competitor/leads) confirms configuration or requires OpenAI drafts — not full autonomous content ops without a model provider."
+  ]
+}

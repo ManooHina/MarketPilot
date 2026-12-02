@@ -35,4 +35,22 @@ jobs:
         run: |
           psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "CREATE ROLE marketpilot_app LOGIN PASSWORD 'ci_app_fixture'"
           psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/001_core.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/002_agents.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/003_engine.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/004_background.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/005_membership.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/006_catalog.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/007_operations.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/008_subscription.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/009_workflows.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/010_product_prices.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/011_notifications.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/012_provider_checks.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/013_provider_records.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/014_social_delivery.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/015_business_autonomy.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/016_autonomy_membership.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/017_autonomy_retries.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/018_orchestration_os.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/019_task_completion.sql
       - run: npm test

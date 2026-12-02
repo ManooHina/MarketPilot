@@ -1,6 +1,11 @@
 import React, {useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
+import {CommandCenter} from './CommandCenter.tsx';
+import {BusinessOverview} from './BusinessOverview.tsx';
+import {Notifications} from './Notifications.tsx';
+import {AgentCenter} from './AgentCenter.tsx';
+import {Operations, Subscription, Team, Workflows} from './BusinessWorkspace.tsx';
 
 type Company = { id:string; name:string; industry:string; country:string };
 type Brand = { id:string; name:string; voice:string };
@@ -12,7 +17,7 @@ async function api<T>(path:string, method='GET', body?:object):Promise<T> {
  if(!response.ok) throw new Error((await response.json()).error);
  return response.status===204 ? undefined as T : response.json();
 }
-const pages=[['/','Overview'],['/companies','Companies'],['/brands','Brands'],['/products','Products'],['/inventory','Inventory'],['/audit','Activity']];
+const pages=[['/','Overview'],['/command','Command Center'],['/companies','Companies'],['/team','Team'],['/brands','Brands'],['/products','Products'],['/catalog','Advanced catalog'],['/inventory','Inventory'],['/crm','CRM'],['/inbox','Inbox'],['/social','Social'],['/advertising','Advertising'],['/workflows','Workflows'],['/subscription','Subscription'],['/agents','AI Agents'],['/notifications','Notifications'],['/audit','Activity']];
 function App(){
  const [person,setPerson]=useState<Person|null|undefined>();
  const [register,setRegister]=useState(false);
@@ -71,9 +76,19 @@ function App(){
  <button className="secondary" onClick={()=>{setRegister(!register);setError('');}}>{register?'Use an existing account':'Create an account'}</button></section></main>;
  return <div className="shell"><aside><span className="wordmark">◈ MarketPilot AI</span><nav>{pages.map(([url,label])=><a href={url} aria-current={page===url?'page':undefined} key={url} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();history.pushState(null,'',url);setPage(url);setError('');}}>{label}</a>)}</nav><small>{person.super_admin?'Platform administrator':person.email}</small><button className="secondary" disabled={busy} onClick={()=>void action(async()=>{await api('/logout','POST',{});setPerson(null);setList([]);setSelected('');})}>Sign out</button></aside>
  <main><header><div><span className="muted">Marketing operations</span><h1>{pages.find(([url])=>url===page)?.[1]??'Page unavailable'}</h1></div><div className="controls">{active&&<label>Company<select value={active.id} onChange={e=>{setSelected(e.target.value);setBrands([]);setProducts([]);setAudit([]);setError('');}}>{list.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}<button className="secondary" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?'Light mode':'Dark mode'}</button></div></header>{message}
- {page==='/'&&<><div className="cards">{[['Companies you can access',list.length],['Brands loaded',brands.length],['Products loaded',products.length]].map(([label,value])=><section className="panel" key={label}><p className="muted">{label}</p><strong>{value}</strong></section>)}</div>{!active&&<p>Open Companies to create your first company.</p>}</>}
+ {page==='/'&&(active
+  ? <BusinessOverview key={scope} api={api} scope={scope} onOpenCommand={()=>{history.pushState(null,'','/command');setPage('/command');setError('');}}/>
+  : <><div className="cards">{[['Companies you can access',list.length],['Brands loaded',brands.length],['Products loaded',products.length]].map(([label,value])=><section className="panel" key={label}><p className="muted">{label}</p><strong>{value}</strong></section>)}</div><p>Open Companies to create your first company.</p></>)}
  {page==='/companies'&&<><section className="panel"><h2>Create a company</h2><form onSubmit={form(async data=>{const created=await api<{id:string}>('/companies','POST',Object.fromEntries(data));setSelected(created.id);setCompanyVersion(v=>v+1);})}><label>Company name<input name="name" required maxLength={120}/></label><label>Industry<input name="industry" required maxLength={120}/></label><label>Country<input name="country" required maxLength={120}/></label><button disabled={busy}>Create company</button></form></section><section className="panel"><h2>Company directory</h2>{list.length?list.map(c=><p key={c.id}><b>{c.name}</b> · {c.industry} · {c.country}</p>):<p>No companies yet.</p>}</section></>}
- {!active&&['/brands','/products','/inventory','/audit'].includes(page)&&<p>Create a company to use this page.</p>}
+ {!active&&['/brands','/products','/inventory','/agents','/audit'].includes(page)&&<p>Create a company to use this page.</p>}
+ {active&&page==='/agents'&&<AgentCenter key={active.id} scope={scope} api={api}/>}
+ {page==='/command'&&(active?<CommandCenter key={scope} api={api} scope={scope}/>:<p>Create or join a company to configure autonomy.</p>)}
+ {page==='/notifications'&&<Notifications api={api} companies={list}/>}
+ {page==='/team'&&<Team key={scope} scope={scope} api={api} onAccepted={id=>{setSelected(id);setCompanyVersion(v=>v+1);}}/>}
+ {page==='/workflows'&&(active?<Workflows key={scope} scope={scope} api={api}/>:<p>Create or join a company to manage workflows.</p>)}
+ {['/catalog','/crm','/inbox','/social','/advertising','/subscription'].includes(page)&&(active
+  ? page==='/subscription'?<Subscription key={scope} scope={scope} api={api}/>:<Operations key={scope+page} page={page} scope={scope} api={api}/>
+  : <p>Create or join a company to use this page.</p>)}
  {active&&page==='/brands'&&<><section className="panel"><h2>Add a brand</h2><form onSubmit={form(async data=>{await api(scope+'/brands','POST',Object.fromEntries(data));setDataVersion(v=>v+1);})}><label>Name<input name="name" required maxLength={120}/></label><label>Brand voice<input name="voice" required maxLength={120}/></label><button disabled={busy}>Add brand</button></form></section><section className="panel"><h2>Brand directory</h2>{brands.length?brands.map(b=><p key={b.id}><b>{b.name}</b> · {b.voice}</p>):<p>No brands yet.</p>}</section></>}
  {active&&page==='/products'&&<section className="panel"><h2>Add a product</h2>{brands.length?<form onSubmit={form(async data=>{await api(scope+'/products','POST',{...Object.fromEntries(data),price_minor:Number(data.get('price_minor')),quantity:Number(data.get('quantity'))});setDataVersion(v=>v+1);})}><label>Brand<select name="brand_id">{brands.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Product name<input name="name" required maxLength={120}/></label><label>SKU<input name="sku" required maxLength={120}/></label><label>Price in minor units<input name="price_minor" required type="number" min="0"/></label><label>Currency code<input name="currency" required pattern="[A-Z]{3}" defaultValue="USD"/></label><label>Stock<input name="quantity" required type="number" min="0"/></label><button disabled={busy}>Add product</button></form>:<p>Add a brand before creating a product.</p>}</section>}
  {active&&['/products','/inventory'].includes(page)&&<section className="panel records"><h2>{page==='/inventory'?'Stock levels':'Product catalog'}</h2>{products.length?<table><thead><tr><th>Product</th><th>SKU</th><th>Stock</th><th>{page==='/inventory'?'Update quantity':'Price (minor units)'}</th></tr></thead><tbody>{products.map(p=><tr key={active.id+p.id}><th scope="row">{p.name}</th><td>{p.sku}</td><td>{p.quantity}</td><td>{page==='/inventory'?<form onSubmit={form(async data=>{await api(scope+'/products/'+p.id,'PATCH',{quantity:Number(data.get('quantity'))});setDataVersion(v=>v+1);})}><input aria-label={'New quantity for '+p.name} name="quantity" type="number" min="0" required defaultValue={p.quantity}/><button disabled={busy}>Save</button></form>:p.currency+' '+p.price_minor}</td></tr>)}</tbody></table>:<p>No products yet.</p>}</section>}

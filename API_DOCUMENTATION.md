@@ -1,5 +1,11 @@
 # API documentation
 
+## Agents
+
+- GET /api/companies/:company/agents returns company configuration, recent history, observed metrics and whether the OpenAI adapter is configured.
+- PUT /api/companies/:company/agents/:agent accepts enabled, instructions and catalog_access.
+- POST /api/companies/:company/agents/:agent/runs accepts id (a client-generated UUID), prompt and provider (local or openai). A repeat with the same company, actor, ID and input returns the existing result. A reused ID with different input returns 409. Runs are synchronous and completed or failed execution is recorded in history.
+
 JSON requests use `Content-Type: application/json`. Registration and sign-in accept `email` and `password`. Errors return `{ "error": "..." }`.
 
 - GET /api/health returns process health.

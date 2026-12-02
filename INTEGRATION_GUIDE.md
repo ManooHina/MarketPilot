@@ -1,5 +1,9 @@
 # Integration guide
 
+## OpenAI draft adapter
+
+The Control Center enables the OpenAI option when both server-side `OPENAI_API_KEY` and `OPENAI_MODEL` are configured. It uses the Responses endpoint with response storage disabled, a 15-second timeout, and an 800-token output ceiling. Provider access and billing must be verified with an authorized project before staging. The adapter has not made a live call.
+
 All connections below require separate staging and production identities. Place credentials in the deployment secret store.
 
 - Supabase or managed PostgreSQL requires a project, separate migration and runtime connections, TLS verification, backup permissions and a region. Managed identity needs project URL, publishable key, JWT identity configuration, allowed redirects and email/MFA settings. Private storage requires scoped bucket access.
