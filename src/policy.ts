@@ -72,6 +72,7 @@ export async function listOrchestrationCycles(db: PoolClient, company: string, l
 const automaticActions = new Set([
  'inventory_check','customer_review','inbox_triage','lead_triage','daily_review',
  'analytics_report','seo_analysis','content_draft','research_summary','campaign_analyze',
+ 'customer_onboarding_notify','low_stock_notify','ops_alert_notify',
 ]);
 const limitedActions = new Set([
  'internal_followup','model_daily_review','schedule_draft','template_reply_prep',

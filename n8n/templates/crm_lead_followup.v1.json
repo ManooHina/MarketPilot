@@ -1,0 +1,93 @@
+{
+  "name": "crm_lead_followup",
+  "active": false,
+  "nodes": [
+    {
+      "id": "mp-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "crm-lead-followup",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "crm-lead-followup"
+    },
+    {
+      "id": "mp-prepare",
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const crypto = require('crypto');\nconst http = require('http');\nconst https = require('https');\nconst CATEGORY = \"crm_lead_followups\";\n\nfunction header(headers, name) {\n  const value = headers?.[name] ?? headers?.[name.toLowerCase()];\n  if (Array.isArray(value)) return value[0] ?? '';\n  return value == null ? '' : String(value);\n}\nfunction reply(statusCode, accepted, reason) {\n  return [{ json: { statusCode, responseBody: { accepted, category: CATEGORY, reason: reason || null } } }];\n}\nfunction postRaw(target, headers, body) {\n  const lib = target.protocol === 'https' ? https : http;\n  return new Promise((resolve, reject) => {\n    const req = lib.request({\n      hostname: target.host,\n      port: target.port,\n      path: target.path,\n      method: 'POST',\n      headers: { ...headers, 'Content-Length': Buffer.byteLength(body) },\n    }, (res) => {\n      res.resume();\n      res.on('end', () => resolve(res.statusCode || 0));\n    });\n    req.setTimeout(10000, () => req.destroy(new Error('callback timeout')));\n    req.on('error', reject);\n    req.end(body);\n  });\n}\n\nconst item = $input.first();\nconst headers = item.json.headers || {};\nlet raw = '';\nconst binary = item.binary && item.binary.data;\nif (binary && typeof binary.data === 'string' && binary.data.length) raw = Buffer.from(binary.data, 'base64').toString('utf8');\nelse if (typeof item.json.rawBody === 'string') raw = item.json.rawBody;\nelse if (typeof item.json.body === 'string') raw = item.json.body;\nelse {\n  try { raw = (await helpers.getBinaryDataBuffer(0, 'data')).toString('utf8'); }\n  catch { return reply(401, false, 'raw-body'); }\n}\nconst outbound = $env.N8N_OUTBOUND_SECRET;\nconst callbackSecret = $env.N8N_CALLBACK_SECRET;\nif (!outbound || !callbackSecret || !raw) return reply(401, false, !raw ? 'raw-body' : 'secrets');\nconst timestamp = header(headers, 'x-pilot-timestamp');\nconst signature = header(headers, 'x-pilot-signature').toLowerCase();\nif (!/^\\d{10}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(signature)) return reply(401, false, 'headers');\nif (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) return reply(401, false, 'timestamp');\nconst expected = crypto.createHmac('sha256', outbound).update(timestamp + '.' + raw).digest('hex');\nconst provided = Buffer.from(signature, 'hex');\nconst computed = Buffer.from(expected, 'hex');\nif (provided.length !== computed.length || !crypto.timingSafeEqual(provided, computed)) return reply(401, false, 'signature');\nlet parsed;\ntry { parsed = JSON.parse(raw); } catch { return reply(401, false, 'json'); }\nconst uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\nif (!parsed || typeof parsed !== 'object' || !uuid.test(String(parsed.company || '')) || !uuid.test(String(parsed.execution || ''))) return reply(401, false, 'payload');\nconst callbackText = String(parsed.callback_url || '');\nconst callbackMatch = /^(https?):\\/\\/([^\\/?#]+)(\\/[^?#]*)?/.exec(callbackText);\nif (!callbackMatch) return reply(401, false, 'callback ' + callbackText.slice(0, 140));\nconst callbackProtocol = callbackMatch[1];\nconst callbackHostPort = callbackMatch[2];\nconst callbackPath = callbackMatch[3] || '/';\nconst callbackHost = callbackHostPort.replace(/:\\d+$/, '').replace(/^\\[|\\]$/g, '');\nconst local = callbackHost === 'localhost' || callbackHost === '127.0.0.1' || callbackHost === '::1';\nif (callbackPath !== '/api/workflows/callback' || !(callbackProtocol === 'https' || (callbackProtocol === 'http' && local))) {\n  return reply(401, false, 'callback ' + callbackProtocol + ' ' + callbackHost + ' ' + callbackPath);\n}\nconst callbackPort = (callbackHostPort.match(/:(\\d+)$/) || [])[1] || (callbackProtocol === 'https' ? '443' : '80');\nconst staticData = $getWorkflowStaticData('global');\nstaticData.seen = staticData.seen || {};\nif (staticData.seen[parsed.execution]) return reply(202, true);\nconst nonce = crypto.randomBytes(16).toString('hex');\nconst payload = {\n  company: parsed.company,\n  execution: parsed.execution,\n  status: 'completed',\n  nonce,\n  result: {\n    schema_version: 1,\n    outputs: {\n      category: CATEGORY,\n      action_key: typeof parsed.action_key === 'string' ? parsed.action_key : null,\n      synthetic: true,\n      side_effects: 'none',\n    },\n    external_refs: { n8n_execution_id: String($execution.id) },\n  },\n};\nconst callbackBody = JSON.stringify(payload);\nconst callbackTimestamp = String(Math.floor(Date.now() / 1000));\nconst callbackSignature = crypto.createHmac('sha256', callbackSecret).update(callbackTimestamp + '.' + callbackBody).digest('hex');\nlet status = 0;\ntry {\n  status = await postRaw({ protocol: callbackProtocol, host: callbackHost, port: callbackPort, path: callbackPath }, {\n    'Content-Type': 'application/json',\n    'X-Pilot-Timestamp': callbackTimestamp,\n    'X-Pilot-Signature': callbackSignature,\n  }, callbackBody);\n} catch {\n  return reply(500, false);\n}\nif (status !== 204 && status !== 409) return reply(500, false);\nif (status === 204) staticData.seen[parsed.execution] = Date.now();\nconst keys = Object.keys(staticData.seen);\nif (keys.length > 400) delete staticData.seen[keys[0]];\nreturn reply(202, true);\n"
+      },
+      "name": "Verify and callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "id": "mp-respond",
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.responseBody) }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify and callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and callback": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "marketpilot": {
+      "slug": "crm_lead_followup",
+      "version": 1,
+      "inactive": true,
+      "side_effects": "none",
+      "callback": "POST /api/workflows/callback after HMAC verification. No payment, purchase, publish, or customer message."
+    }
+  }
+}

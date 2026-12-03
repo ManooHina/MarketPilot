@@ -395,7 +395,7 @@ test('authentication, tenant isolation, catalog integrity, role checks and audit
  };
  await processWorkflow(pool);
  assert.equal(workflowAttempts,2);
- const delivery=JSON.stringify({company:first,execution:dispatch.id,status:'completed'});
+ const delivery=JSON.stringify({company:first,execution:dispatch.id,status:'completed',nonce:'fixture-nonce-0001'});
  const timestamp=String(Math.floor(Date.now()/1000));
  async function notify(signature:string) {
   return fetch('http://127.0.0.1:'+port+'/api/workflows/callback',{method:'POST',body:delivery,headers:{
@@ -403,6 +403,7 @@ test('authentication, tenant isolation, catalog integrity, role checks and audit
  }
  assert.equal((await notify('0'.repeat(64))).status,401);
  assert.equal((await notify(createHmac('sha256','fixture-callback-secret').update(timestamp+'.'+delivery).digest('hex'))).status,204);
+ assert.equal((await notify(createHmac('sha256','fixture-callback-secret').update(timestamp+'.'+delivery).digest('hex'))).status,409);
  const verifiedWorkflow=(await request(workflows,200,'GET',undefined,a.cookie)).data;
  assert.equal(verifiedWorkflow.executions[0].status,'completed');
  assert.equal(verifiedWorkflow.connection.state,'connected');

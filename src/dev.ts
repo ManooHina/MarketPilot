@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './api.ts';
 import { startSupervisorWorker } from './supervisor-worker.ts';
+import {checkDatabase} from './readiness.ts';
 
 if (!process.env.DATABASE_URL) {
   throw new Error('Set DATABASE_URL in the shell or in .env.local before running npm run dev.');
@@ -17,10 +18,10 @@ const pool = new Pool({
   statement_timeout: 10000,
 });
 try {
-  await pool.query('SELECT 1 FROM pilot.companies LIMIT 0');
+  await checkDatabase(pool);
 } catch (error) {
   await pool.end();
-  throw new Error('Check DATABASE_URL and apply db/001_core.sql before starting the dev server.', { cause: error });
+  throw new Error('Check DATABASE_URL and apply pending migrations through 023 before starting the dev server.', { cause: error });
 }
 
 const app = express();

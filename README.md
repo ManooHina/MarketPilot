@@ -2,7 +2,7 @@
 
 ## Autonomous Command Center
 
-Apply migrations 015–019 after 014, then run `npm run dev`. Open **Overview** for the Business Command Center (verified KPIs, goals, decisions, queued work) or **Command Center** as a company owner or administrator. Set an objective, a daily decision budget (1–25 per UTC day), inventory target, inactive-lead window, and max open tasks. Enable background operations to begin. Internal follow-up creation is a separate switch. Pause preserves queued events and records a pause reason. Cancel removes a queued event or orchestration task from processing while retaining history.
+Apply migrations 015–022 after 014, then run `npm run dev`. Open **Overview** for the Business Command Center (verified KPIs, goals, decisions, queued work) or **Command Center** as a company owner or administrator. Set an objective, a daily decision budget (1–25 per UTC day), inventory target, inactive-lead window, and max open tasks. Enable background operations to begin. Internal follow-up creation is a separate switch. Pause preserves queued events and records a pause reason. Cancel removes a queued event or orchestration task from processing while retaining history.
 
 The worker handles customer creation, new leads, incoming inbox messages, low-stock transitions, purchases, campaign metric rows, inactive open leads, ingested manual signals, and one daily review per UTC day. Each cycle records observe→learn stages, a policy verdict, and optional specialist follow-up tasks completed from verified PostgreSQL snapshots. Failed transactions retry up to three times. Optional model-assisted daily reviews require company opt-in, enabled agents, existing OpenAI configuration, and explicitly enabled server setting `ENABLE_AUTONOMOUS_MODEL_REVIEWS=1`. Leave the flag unset unless model usage is authorized. This pipeline does not send messages, publish, purchase, or spend.
 
@@ -10,7 +10,7 @@ The worker handles customer creation, new leads, incoming inbox messages, low-st
 
 Apply migrations 011–014 after 010. They add private notifications and email delivery, provider read checks, advertising snapshots and billing observations, and the Facebook text-post queue.
 
-- **n8n** uses `N8N_WEBHOOK_BASE_URL`, `N8N_OUTBOUND_SECRET`, and `N8N_CALLBACK_SECRET`. The readiness probe defaults to `/healthz/readiness`; `N8N_HEALTH_URL` can override it on the same origin. An instance readiness response does not verify workflow permissions or delivery. The receiver must validate the signature and deduplicate the execution ID.
+- **n8n** uses `N8N_WEBHOOK_BASE_URL`, `N8N_OUTBOUND_SECRET`, and `N8N_CALLBACK_SECRET`. Set `MARKETPILOT_PUBLIC_URL` to the server origin when n8n must call back with an absolute URL. The readiness probe defaults to `/healthz/readiness`; `N8N_HEALTH_URL` can override it on the same origin. An instance readiness response does not verify workflow permissions or delivery. The receiver must validate the signature and deduplicate the execution ID. Import and activation steps are in [n8n protocol](N8N_WORKFLOWS.md).
 - **Email** requires a Resend sending key in `RESEND_API_KEY` and a verified sender in `MARKETPILOT_EMAIL_FROM`. Configure `RESEND_WEBHOOK_SECRET` and register `/api/email/callback` for delivery events. A company administrator explicitly sends an invitation from Team within an hour of creating it. Delivery records distinguish acceptance from delivery. In-app reminders and assigned reply notifications need no email service.
 - **Meta** requires `META_APP_ID`, `META_APP_ACCESS_TOKEN`, `META_GRAPH_VERSION`, and one `META_ACCOUNT_TOKEN_<LOCAL_ACCOUNT_UUID_WITHOUT_HYPHENS_IN_UPPERCASE>` per account. Store tokens in the deployment secret store. Facebook Page reads use `pages_read_engagement`. Meta Ads reads use `ads_read`. Advertising snapshots contain up to 50 campaigns and reporting rows from the last seven days, with a truncation flag.
 - **Facebook publishing** requires Page publishing scopes, a connected Page, approval on the unchanged text-only draft, an explicit administrator queue action, and `ENABLE_META_PUBLISHING=1`. The existing calendar determines when the worker sends the post. Leave the flag unset outside an authorized publishing deployment. Local disconnection stops new claims. Revoke credentials in Meta and remove the corresponding environment secret when retiring an account.
@@ -23,7 +23,7 @@ Current provider and module audit is in [PROGRESS.md](PROGRESS.md).
 
 Apply `db/002_agents.sql` as the migration owner after `db/001_core.sql`. Existing installations need only the new migration. In a company, open **AI Agents**, select an agent, enable it, and optionally grant read access to the company catalog. The local mode runs a deterministic catalog check. To enable model-generated drafts, configure `OPENAI_API_KEY` and `OPENAI_MODEL` in the server environment or in the local launcher's gitignored `.env.local`. Model drafts send the task, company instructions, and permitted catalog context to OpenAI and may incur API charges.
 
-Apply migrations 001 through 018 in order, skipping those already applied. Use the migration-owner connection. Run `npm ci` and `npm run dev` from the project directory, then open http://127.0.0.1:5173.
+Apply migrations 001 through 023 in order, skipping those already applied. Use the migration-owner connection. Run `npm ci` and `npm run dev` from the project directory, then open http://127.0.0.1:5173.
 
 - Set `OPENAI_MODEL` to a Responses model that supports strict structured output for Supervisor planning. The optional `OPENAI_EMBEDDING_MODEL` defaults to `text-embedding-3-small`. Use a model that supports 256-dimensional embeddings.
 - In **AI Agents**, enable the Workflow Supervisor and at least one specialist. Use **Supervisor** to submit a task and see its timeline. Both Express launchers start the worker, which commits each stage even after the browser closes. Keep an Express process running to drain the queue. The submitter can cancel a queued task.
@@ -53,3 +53,9 @@ Local foundation for a multi-company marketing platform. The current application
 For a built frontend, run `npm run build` and then `npm start` with `DATABASE_URL` set in the shell. Express serves the build at http://127.0.0.1:4173.
 
 See [progress](PROGRESS.md), [system architecture](SYSTEM_ARCHITECTURE.md), and [roadmap](IMPLEMENTATION_ROADMAP.md).
+
+## Business Assistant
+
+Open **Command Center → Business Assistant**. Company-data lookup works locally for supported English, Urdu and Roman Urdu questions. It queries PostgreSQL using the selected company and existing role permissions. Answers show the record source and retrieval time. Conversation history lasts for the selected company view. Queries from write-capable members record the topic in the existing audit log.
+
+Optional OpenAI interpretation uses the existing adapter. Configure server-side OPENAI_API_KEY, OPENAI_MODEL and ENABLE_ASSISTANT_MODEL=1, then choose OpenAI from the assistant's interpretation control. That mode sends the entered question to the provider and can incur API charges. The server retrieves and renders the company records after validating the returned intent. Both modes offer read-only company lookups.

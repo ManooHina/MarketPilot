@@ -259,35 +259,66 @@ export function Team({scope,api,onAccepted}:{scope:string;api:Api;onAccepted:(id
 }
 
 export function Workflows({scope,api}:{scope:string;api:Api}){
- type Workflow={id:string;name:string;path:string;enabled:boolean};
- type State={configured:boolean;connection:{state:string;message:string;checkedAt:string|null};canManage:boolean;workflows:Workflow[];runs:{id:string;task:string}[];executions:{id:string;workflow_id:string;status:string;error:string|null}[]};
+ type Workflow={id:string;name:string;path:string;enabled:boolean;definition_slug:string|null;definition_version:number|null;n8n_workflow_ref:string|null};
+ type Binding={action_key:string;workflow_id:string;enabled:boolean;max_attempts:number;timeout_seconds:number};
+ type CatalogEntry={slug:string;version:number;category:string;title:string;action_key:string;default_path:string;min_verdict:string};
+ type Execution={id:string;workflow_id:string;status:string;error:string|null;action_key:string|null;authorization_verdict:string|null;event_id:string|null;external_ref:string|null;updated_at:string};
+ type State={configured:boolean;connection:{state:string;message:string;checkedAt:string|null};canManage:boolean;workflows:Workflow[];bindings:Binding[];catalog:CatalogEntry[];runs:{id:string;task:string}[];executions:Execution[]};
  const [state,setState]=useState<State>();
  const [error,setError]=useState('');
  const [version,reload]=useState(0);
  const [busy,setBusy]=useState(false);
+ const [catalogSlug,setCatalogSlug]=useState('');
+ const [pendingApprovals,setPendingApprovals]=useState<number>();
  const base=scope+'/workflows';
  useEffect(()=>{
   let current=true;
-  api<State>(base).then(data=>{if(current)setState(data);}).catch(e=>{if(current)setError(e.message);});
+  api<State>(base).then(data=>{if(current){setState(data);setCatalogSlug(previous=>previous||data.catalog[0]?.slug||'');}}).catch(e=>{if(current)setError(e.message);});
+  api<{metrics:{pending_approvals:number}}>(scope+'/autonomy').then(data=>{if(current)setPendingApprovals(data.metrics.pending_approvals);})
+   .catch(()=>{if(current)setPendingApprovals(undefined);});
   return()=>{current=false;};
- },[api,base,version]);
+ },[api,base,scope,version]);
  async function run(operation:()=>Promise<void>){
   setBusy(true);setError('');
   try {await operation();reload(v=>v+1);} catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
- return <section className="panel">
+ return <>
  {error&&<p className="error" role="alert">{error}</p>}
+ {!state&&!error&&<p role="status">Loading automation…</p>}
  {state&&<>
- <p>{state.connection.state} · {state.connection.message}</p>
+ <div className="metric-strip"><section><span>Registered workflows</span><strong>{state.workflows.length}</strong><small>Company configuration</small></section>
+ <section><span>Enabled bindings</span><strong>{state.bindings.filter(binding=>binding.enabled).length}</strong><small>Action mappings</small></section>
+ <section><span>Completed executions</span><strong>{state.executions.filter(entry=>entry.status==='completed').length}</strong><small>Among recent executions</small></section>
+ <section><span>Failed or dead letter</span><strong>{state.executions.filter(entry=>['failed','dead_letter'].includes(entry.status)).length}</strong><small>Among recent executions</small></section>
+ <section><span>Pending approvals</span><strong>{pendingApprovals??'—'}</strong><small>Company-wide</small></section></div>
+ <section className="panel"><div className="section-heading"><div><h2>Connection and configuration</h2><p>{state.connection.message}</p></div>
+ <span className={'badge '+(state.connection.state==='connected'?'good':state.connection.state==='error'?'danger':'neutral')}>{state.connection.state}</span></div>
  <button className="secondary" onClick={()=>reload(v=>v+1)}>Refresh execution history</button>
- {state.canManage&&<form onSubmit={event=>{
+ {state.canManage&&<>
+ <form onSubmit={event=>{event.preventDefault();
+  void run(async()=>{await api(base+'/bindings/from-catalog','POST',{definition_slug:catalogSlug});});
+ }}>
+ <h2>Catalog</h2>
+ <label>Workflow template<select value={catalogSlug} onChange={event=>setCatalogSlug(event.target.value)}>
+  {state.catalog.map(entry=><option key={entry.slug} value={entry.slug}>{entry.title} · {entry.action_key} · {entry.min_verdict.replaceAll('_',' ')}</option>)}
+ </select></label>
+ <button disabled={busy||!catalogSlug}>Add disabled binding</button>
+ </form>
+ <form onSubmit={event=>{
   event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form));
   void run(async()=>{await api(base,'POST',data);form.reset();});
  }}>
  <label>Name<input name="name" required maxLength={120}/></label>
  <label>Webhook path segment<input name="path" required pattern="[A-Za-z0-9_-]+" maxLength={120}/></label>
- <button disabled={busy}>Register workflow</button></form>}
- {state.workflows.map(workflow=><details key={workflow.id}><summary>{workflow.name} · {workflow.enabled?'Enabled':'Disabled'}</summary><p>{workflow.path}</p>
+ <button disabled={busy}>Register workflow</button></form></>}
+ <h2>Company bindings</h2>
+ {!state.bindings.length&&<p className="empty-state">No workflows are bound to company actions.</p>}
+ {state.bindings?.map(binding=><p key={binding.action_key}><span className={'badge '+(binding.enabled?'good':'neutral')}>{binding.enabled?'Enabled':'Disabled'}</span> {binding.action_key.replaceAll('_',' ')} · {state.workflows.find(workflow=>workflow.id===binding.workflow_id)?.name} · {binding.max_attempts} attempts · {binding.timeout_seconds}s timeout
+  {state.canManage&&<button disabled={busy} className="secondary" onClick={()=>void run(async()=>{await api(base+'/bindings/'+binding.action_key,'PUT',{workflow_id:binding.workflow_id,enabled:!binding.enabled});})}>{binding.enabled?'Disable binding':'Enable binding'}</button>}
+ </p>)}
+ {state.workflows.map(workflow=><details key={workflow.id}><summary>{workflow.name} · {workflow.enabled?'Enabled':'Disabled'}</summary>
+ <p>{workflow.path}{workflow.definition_slug?' · '+workflow.definition_slug+' v'+workflow.definition_version:''}</p>
+ {state.canManage&&workflow.n8n_workflow_ref&&<p>n8n reference {workflow.n8n_workflow_ref}</p>}
  {state.canManage&&<><button disabled={busy} className="secondary" onClick={()=>void run(async()=>{await api(base+'/'+workflow.id,'PUT',{enabled:!workflow.enabled});})}>{workflow.enabled?'Disable':'Enable'}</button>
  <form onSubmit={event=>{event.preventDefault();const values=new FormData(event.currentTarget);
   void run(async()=>{await api(base+'/'+workflow.id+'/executions','POST',{id:crypto.randomUUID(),run_id:values.get('run_id')});});
@@ -296,10 +327,16 @@ export function Workflows({scope,api}:{scope:string;api:Api}){
  {state.runs.map(item=><option key={item.id} value={item.id}>{item.task}</option>)}</select></label>
  <button disabled={busy||!state.configured||!workflow.enabled||!state.runs.length}>Queue execution</button></form></>}
  </details>)}
- <h2>Execution history</h2>{state.executions.length===0&&<p>No recorded executions.</p>}
- {state.executions.map(entry=><p key={entry.id}>{state.workflows.find(workflow=>workflow.id===entry.workflow_id)?.name} · {entry.status}{entry.error?' · '+entry.error:''}</p>)}
+ </section>
+ <section className="panel automation-history records"><div className="section-heading"><div><h2>Execution history</h2><p>Latest provider and worker results recorded for this company</p></div></div>
+ {state.executions.length===0?<p className="empty-state">No recorded executions.</p>:<table><thead><tr><th>Workflow</th><th>Status</th><th>Authorization</th><th>Provider reference</th><th>Updated</th></tr></thead>
+ <tbody>{state.executions.map(entry=><tr key={entry.id}>
+ <th scope="row">{(entry.action_key??state.workflows.find(workflow=>workflow.id===entry.workflow_id)?.name??'Workflow').replaceAll('_',' ')}{entry.error&&<p className="error">{entry.error}</p>}</th>
+ <td><span className={'badge '+(entry.status==='completed'?'good':['failed','dead_letter','uncertain'].includes(entry.status)?'danger':'info')}>{entry.status.replaceAll('_',' ')}</span></td>
+ <td>{entry.authorization_verdict?.replaceAll('_',' ')??'—'}</td><td>{entry.external_ref??'—'}</td><td>{new Date(entry.updated_at).toLocaleString()}</td></tr>)}</tbody></table>}
+ </section>
  </>}
- </section>;
+ </>;
 }
 
 export function Subscription({scope,api}:{scope:string;api:Api}){

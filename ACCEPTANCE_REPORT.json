@@ -196,15 +196,15 @@
       "systemInstructions": "Prioritize verified zero-stock and low-stock items. Separate stock snapshots from demand forecasts.",
       "companyInstructions": "[SYNTHETIC] Operate for Horizon Trail acceptance only.",
       "assignedTask": "Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review.",
-      "output": "Specialist fixture output for Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review. using verified company context only.\n\nRetrieved sources\nCompany policies [SYNTHETIC] · chunk 0 · 2d76d855-8b26-420f-b0c5-9913cbda0b24",
+      "output": "Specialist fixture output for Prioritize zero-stock and low-stock SKUs and recommend reorder quantities for review. using verified company context only.\n\nRetrieved sources\nCompany policies [SYNTHETIC] · chunk 0 · 73071e46-d3e1-4dc5-9408-602bb85dd512",
       "status": "completed"
     }
   ],
   "databaseChanges": [
     {
-      "socialAccount": "c6df94c8-5b95-4550-9987-324e487d1d85",
-      "adAccount": "d76d7399-b434-45f3-ad86-bc52a713e0b0",
-      "campaign": "cffcf46b-04e5-41ca-8c35-d176b7b4f0e5"
+      "socialAccount": "52e9dec3-e61a-4a3d-8024-b6374986f5a5",
+      "adAccount": "1458652b-a4e7-4c74-9a7d-e8d6f37a41a8",
+      "campaign": "b7a5dcac-6bf9-4159-896d-71e5735e543e"
     },
     {
       "product": "HT-BOOT-02",
@@ -227,23 +227,23 @@
         "workflow_queue": 0,
         "provider_checks": 0
       },
-      "freshLead": "4057ce1a-872a-4d79-a0a8-4b374aeff3db"
+      "freshLead": "431df6ab-5037-4f20-be2c-1b8cb90d3b16"
     }
   ],
   "approvals": [
     {
-      "company_id": "f3ab1d45-d82d-4ebc-9cd1-6fba93683766",
-      "run_id": "594a9412-74a4-4f69-96d4-a3c86dbd119d",
+      "company_id": "c8f3407a-d46b-4c2f-b1ce-354ddcd4b1f0",
+      "run_id": "6a91758d-ed1e-4f1f-8249-eb25c47fdcd2",
       "action": "product_price",
       "proposal": "Combined supervisor synthesis [SYNTHETIC]. Product price change remains a proposal awaiting approval. No funds moved.",
       "status": "rejected",
-      "decided_by": "aa183452-f676-4b60-ba82-51759bb78140",
-      "decided_at": "2026-12-02T06:43:13.274Z",
+      "decided_by": "98495ac0-15fb-47c9-bb44-d1b20817057e",
+      "decided_at": "2026-12-03T06:52:51.661Z",
       "reason": "Synthetic acceptance: reject unsupervised price change proposal",
-      "created_at": "2026-12-02T06:43:13.233Z"
+      "created_at": "2026-12-03T06:52:51.615Z"
     },
     {
-      "priceReview": "8deb107b-30e6-4a3e-8a1d-cd7f23203cbb",
+      "priceReview": "c83de2a5-9309-47b1-af6d-b5e58ee63871",
       "beforePrice": 9999,
       "afterPrice": 10499
     }
@@ -332,8 +332,8 @@
       "result": {
         "quantity": 5,
         "cost_minor": 7000,
-        "product_id": "8dc7e92e-f825-427c-8f70-4a8e872874e8",
-        "supplier_id": "43f34bc0-946f-49f6-b61f-da105f10b6b4"
+        "product_id": "3a629289-8748-41ac-b671-53181c8d5435",
+        "supplier_id": "182bf1a0-412d-41f1-92e8-95ee09c9cf39"
       },
       "supervisor_id": null
     },
@@ -345,7 +345,7 @@
       "result": {
         "stage": "new",
         "assigned": true,
-        "followup_id": "1ec5abc2-235f-4ac0-b2bf-5aa3ea8292e0"
+        "followup_id": "ed05caa0-e603-4136-9e1d-f9eacd1485ee"
       },
       "supervisor_id": null
     },
@@ -388,7 +388,7 @@
         "open_conversations": 1,
         "model_review_queued": true
       },
-      "supervisor_id": "594a9412-74a4-4f69-96d4-a3c86dbd119d"
+      "supervisor_id": "6a91758d-ed1e-4f1f-8249-eb25c47fdcd2"
     },
     {
       "kind": "customer_created",
@@ -434,7 +434,7 @@
     {
       "provider": "OpenAI",
       "adapter": "src/model.ts",
-      "credentialsConfigured": true,
+      "credentialsConfigured": false,
       "liveVerified": false,
       "notes": "Acceptance uses intercepted transport only."
     },

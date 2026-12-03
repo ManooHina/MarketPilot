@@ -6,6 +6,7 @@ type Command={
  objectives:{title:string;metric_key:string;target_value:number;current_value:number;status:string}[];
  decisions:{action:string;policy:string;reason:string;created_at:string}[];
  nextEvents:{kind:string;priority:number;created_at:string;status:string}[];
+ workflowExecutions:{id:string;action_key:string|null;status:string;error:string|null;updated_at:string}[];
  subscription:{plan:string;status:string}|null;
  canConfigure:boolean;
 };
@@ -39,6 +40,7 @@ export function BusinessOverview({api,scope,onOpenCommand}:{api:Api;scope:string
   ['Active tasks',data.metrics.active_tasks],
   ['Failed tasks',data.metrics.failed_tasks],
   ['Queued events',data.metrics.queued_events],
+  ['Workflow queue',data.metrics.workflow_queue??0],
   ['Agent runs (24h)',data.metrics.agent_runs_24h],
   ['Plan',data.subscription?`${data.subscription.plan} · ${data.subscription.status}`:'—'],
  ];
@@ -63,10 +65,15 @@ export function BusinessOverview({api,scope,onOpenCommand}:{api:Api;scope:string
  {!data.nextEvents.length&&<p>No queued business events.</p>}
  {data.nextEvents.map((item,index)=><p key={index}>{item.kind.replaceAll('_',' ')} · priority {item.priority} · {new Date(item.created_at).toLocaleString()}</p>)}
  </section>
+ <section className="panel"><h2>Workflow executions</h2>
+ {!data.workflowExecutions?.length&&<p>No workflow executions recorded.</p>}
+ {data.workflowExecutions?.map(item=><p key={item.id}>{item.action_key??'workflow'} · {item.status}{item.error?' · '+item.error:''}</p>)}
+ </section>
  <section className="panel"><h2>Problems requiring attention</h2>
  <ul>
   {data.metrics.pending_approvals>0&&<li>{data.metrics.pending_approvals} approval request(s) waiting.</li>}
   {data.metrics.failed_tasks>0&&<li>{data.metrics.failed_tasks} failed orchestration task(s).</li>}
+  {(data.metrics.workflow_queue??0)>0&&<li>{data.metrics.workflow_queue} workflow execution(s) still open.</li>}
   {data.metrics.inventory_alerts>0&&<li>{data.metrics.inventory_alerts} inventory alert(s).</li>}
   {data.metrics.open_conversations>0&&<li>{data.metrics.open_conversations} unresolved conversation(s).</li>}
   {!data.metrics.pending_approvals&&!data.metrics.failed_tasks&&!data.metrics.inventory_alerts&&!data.metrics.open_conversations&&<li>No blocking issues in verified company records.</li>}

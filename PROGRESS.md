@@ -1,5 +1,12 @@
 # Progress
 
+## Workflow registry and automation router
+
+- Added migrations 020–021 for a global workflow catalog, company action bindings, nonce-protected callbacks, and policy-gated enqueue from business events and approved actions.
+- Migration 022 records the operational inactive template hashes. Each template verifies the outbound HMAC and posts a signed callback. It does not pay, purchase, publish, or message a customer.
+- On 2026-12-02, `test/live-n8n.test.ts` with `N8N_LIVE=1` completed a staging round-trip against n8n 1.122.5 and synthetic company data. All seven catalog workflows, signed callbacks, replay rejection, tenant isolation, the approval gate, a forbidden action, retry, timeout, dead letter, and worker and n8n restarts were exercised on that instance. `dead_letter` rows are not replayed. `npm test` still skips this file. No payment, purchase, ad spend, publish, or customer message was executed.
+- The existing Supervisor, Policy Engine, specialist task worker, and manual draft workflow queue stay in place.
+
 ## Autonomous acceptance (Horizon Trail synthetic)
 
 - Ran `test/acceptance-autonomous.test.ts` against an isolated PostgreSQL company labeled `[SYNTHETIC ACCEPTANCE FIXTURE]`.
@@ -28,7 +35,7 @@
 - **CRM, inbox and notifications.** Customer, lead, interaction, conversation and draft data persist with tenant checks and fixture coverage. In-app reply and overdue reminders use recipient-scoped policies. External customer messaging and account-related email are unavailable.
 - **Social.** Stored Facebook Page token verification, scopes and expiry, local disconnect, and scheduled text publishing are implemented. Queue authorization, unchanged approved snapshots, duplicate prevention, and uncertain lease recovery passed. Provider publishing was not exercised. Meta credentials, Page grants and explicit production activation are pending. Other social and media adapters are unavailable.
 - **Advertising.** Local planning, approval, recorded metrics and model drafts remain in place. The Meta read-only adapter verifies the ad account, records campaign budget and seven-day insight snapshots, and passed transport fixtures. Google Ads, TikTok Ads and spending operations are unavailable. Meta credentials and permissions are missing locally.
-- **n8n.** Local port 5678 refused the direct loopback connection. No listener or configured instance URL was present. Global command shims exist, but the npm package is missing its manifest. Readiness, bounded retry, signed execution and callback persistence passed fixtures. Live workflow verification remains blocked by the instance and configuration.
+- **n8n.** The integration audit found port 5678 closed and no configured instance. Fixture coverage of readiness, retry, signatures, and callback persistence was already in place. A later staging run is recorded under Workflow registry and automation router. Production n8n is still not configured.
 - **Subscription and payment records.** Foundation limits and billing UI are tested. A signed, deduplicated Stripe event ledger for operator-mapped subscription and customer IDs records payment failures and lifecycle observations. Live signing secrets and mappings are missing. Checkout, dunning and paid entitlement transitions are unavailable.
 - **Production controls.** Added database readiness, security headers, optional explicit proxy trust, expired-session cleanup, provider and notification lookup indexes, and backup and restore guidance. Full migration, TypeScript, build, PostgreSQL and Chrome checks were run. Deployment, live integrations and production restore drills remain pending.
 
@@ -84,3 +91,10 @@
 - No external workflow executions, paid AI calls, deployments or provider uploads.
 
 Production requires the managed identity, hosting, provider and operational gates in the roadmap.
+
+## Business Assistant Phase 1
+
+- Command Center now includes a company-scoped conversational lookup panel.
+- The assistant uses PostgreSQL and the existing role checks and audit log. No migration was added.
+- Optional OpenAI intent classification uses the existing server adapter, requires explicit configuration and has mocked transport coverage. Live verification remains pending.
+- See BUSINESS_ASSISTANT_IMPLEMENTATION_REPORT.md, BUSINESS_ASSISTANT_TEST_RESULTS.md and CHATBOT_ARCHITECTURE.md.

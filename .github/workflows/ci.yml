@@ -53,4 +53,8 @@ jobs:
           psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/017_autonomy_retries.sql
           psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/018_orchestration_os.sql
           psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/019_task_completion.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/020_workflow_registry.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/021_automation_router.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/022_workflow_templates.sql
+          psql "$TEST_OWNER_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f db/023_activity_receipts.sql
       - run: npm test

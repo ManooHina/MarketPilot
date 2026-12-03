@@ -1,6 +1,6 @@
 # MarketPilot AI — Autonomous Business Acceptance Report
 
-Generated: 2026-12-02T06:43:13.354Z
+Generated: 2026-12-03T06:52:51.759Z
 
 ## Scenario
 Horizon Trail Outfitters [SYNTHETIC ACCEPTANCE FIXTURE] — increase qualified leads and product sales while protecting satisfaction and inventory.
@@ -52,11 +52,11 @@ Decision samples captured: 14
 - `{"status":"failed","error":"Assigned specialist is disabled; enable the agent before autonomous execution."}`
 
 ## Approvals
-- `{"company_id":"f3ab1d45-d82d-4ebc-9cd1-6fba93683766","run_id":"594a9412-74a4-4f69-96d4-a3c86dbd119d","action":"product_price","proposal":"Combined supervisor synthesis [SYNTHETIC]. Product price change remains a proposal awaiting approval. No funds moved.","status":"rejected","decided_by":"aa183452-f676-4b60-ba82-51759bb78140","decided_at":"2026-12-02T06:43:13.274Z","reason":"Synthetic acceptance: reject unsupervised price change proposal","created_at":"2026-12-02T06:43:13.233Z"}`
-- `{"priceReview":"8deb107b-30e6-4a3e-8a1d-cd7f23203cbb","beforePrice":9999,"afterPrice":10499}`
+- `{"company_id":"c8f3407a-d46b-4c2f-b1ce-354ddcd4b1f0","run_id":"6a91758d-ed1e-4f1f-8249-eb25c47fdcd2","action":"product_price","proposal":"Combined supervisor synthesis [SYNTHETIC]. Product price change remains a proposal awaiting approval. No funds moved.","status":"rejected","decided_by":"98495ac0-15fb-47c9-bb44-d1b20817057e","decided_at":"2026-12-03T06:52:51.661Z","reason":"Synthetic acceptance: reject unsupervised price change proposal","created_at":"2026-12-03T06:52:51.615Z"}`
+- `{"priceReview":"c83de2a5-9309-47b1-af6d-b5e58ee63871","beforePrice":9999,"afterPrice":10499}`
 
 ## Provider status
-- `{"provider":"OpenAI","adapter":"src/model.ts","credentialsConfigured":true,"liveVerified":false,"notes":"Acceptance uses intercepted transport only."}`
+- `{"provider":"OpenAI","adapter":"src/model.ts","credentialsConfigured":false,"liveVerified":false,"notes":"Acceptance uses intercepted transport only."}`
 - `{"provider":"Meta","adapter":"src/providers.ts","credentialsConfigured":false,"publishGate":false,"liveVerified":false}`
 - `{"provider":"Email/Resend","adapter":"src/email.ts","credentialsConfigured":false,"liveVerified":false}`
 - `{"provider":"Stripe","adapter":"src/billing.ts","credentialsConfigured":false,"liveVerified":false}`

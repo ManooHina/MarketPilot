@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { modelAvailable } from './model.ts';
 import { advanceSupervisor } from './supervisor.ts';
-import { processWorkflow } from './automation.ts';
+import { processApprovedWorkflows, processWorkflow, reapWorkflowExecutions } from './automation.ts';
 import {processSocialDelivery} from './providers.ts';
 import { processBusinessTask } from './orchestration.ts';
 
@@ -63,11 +63,14 @@ export function startSupervisorWorker(pool:Pool) {
    nextNotifications=Date.now()+60000;
    try {
     await pool.query('SELECT pilot.notify_followups()');
+    await reapWorkflowExecutions(pool);
     await pool.query('DELETE FROM pilot.sessions WHERE digest IN (SELECT digest FROM pilot.sessions WHERE expires_at<now() ORDER BY expires_at LIMIT 500)');
    } catch {console.error('Periodic notification or session maintenance failed');}
   }
   try {progressed=(await processBusinessTask(pool))||progressed;}
   catch {console.error('Orchestration task worker failed; PostgreSQL retains the task for retry or failure marking.');}
+  try {progressed=(await processApprovedWorkflows(pool))||progressed;}
+  catch {console.error('Approved workflow enqueue failed; PostgreSQL retains the approval for a later attempt.');}
   try {await processWorkflow(pool);}
   catch {console.error('Workflow worker could not confirm dispatch. PostgreSQL will recover the record.');}
   try {await processSocialDelivery(pool);}

@@ -1,4 +1,5 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
+import {checkDatabase} from './readiness.ts';
 import { rateLimit } from 'express-rate-limit';
 import { Pool, type PoolClient } from 'pg';
 import { promisify } from 'node:util';
@@ -14,6 +15,7 @@ import { callbackInput, n8nConfigured, n8nHealth, verifyCallback } from './autom
 import { emailAvailable,sendInvitation,verifyEmailEvent } from './email.ts';
 import { readAdvertisingSnapshot, socialPublishingEnabled,verifyProviderAccount,verifyPublishedPost } from './providers.ts';
 import { parseBillingEvent, stripeMessage } from './billing.ts';
+import {assistantInput,assistantModelStatus,lookupPlan,modelPlan,readAssistant} from './assistant.ts';
 import { evaluatePolicy } from './policy.ts';
 const derive = promisify(scrypt);
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -56,7 +58,7 @@ export function createApp(pool: Pool, secure = false) {
  const token = (req: Request) => req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith(cookie+'='))?.slice(cookie.length+1);
  app.get('/api/health', (_req,res)=>res.json({status:'ok'}));
  app.get('/api/ready',async(_req,res)=>{
-  try {await pool.query('SELECT 1');res.json({status:'ready'});}
+  try {await checkDatabase(pool);res.json({status:'ready'});}
   catch {res.status(503).json({status:'unavailable'});}
  });
  app.use(['/api/register','/api/login'],rateLimit({windowMs:15*60_000,limit:20,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Too many sign-in attempts'}}));
@@ -111,10 +113,44 @@ export function createApp(pool: Pool, secure = false) {
  };
  const audit = (db:PoolClient,id:string,actor:string,action:string,subject:string) =>
   db.query('INSERT INTO pilot.audit(company_id,actor,action,subject) VALUES($1,$2,$3,$4)',[id,actor,action,subject]);
+ const assistantCompany=async(req:Request,db:PoolClient,user:{id:string})=>{
+  const id=await company(req,db);
+  const {rows:[member]}=await db.query('SELECT 1 FROM pilot.memberships WHERE company_id=$1 AND user_id=$2',[id,user.id]);
+  if(!member)throw new Denied(403,'Company membership required');
+  return id;
+ };
+ app.get('/api/companies/:company/assistant',authenticated(async(req,db,user)=>{
+  await assistantCompany(req,db,user);
+  return {modelConfigured:modelAvailable(),modelEnabled:assistantModelStatus()};
+ }));
+ app.post('/api/companies/:company/assistant',
+  rateLimit({windowMs:60_000,limit:24,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Assistant request limit reached. Try again shortly.'}}),
+  authenticated(async(req,db,user)=>{
+   const id=await assistantCompany(req,db,user);
+   const input=assistantInput.parse(req.body);
+   const {rows:[membership]}=await db.query('SELECT pilot.can_edit($1) AS writable',[id]);
+   if(input.mode==='model'&&!assistantModelStatus()) {
+    throw new Denied(503,modelAvailable()?'OpenAI interpretation is disabled.':'OpenAI is not configured on the server.');
+   }
+   let plan;
+   try {plan=input.mode==='model'?await modelPlan(input.question):lookupPlan(input.question);}
+   catch {throw new Denied(502,'OpenAI could not interpret this question. Retry or choose company-data lookup.');}
+   if((['agents','workflows','approvals'].includes(plan.topic))&&!membership.writable)
+    throw new Denied(403,'Company write permission required to view this activity');
+   const result=await readAssistant(db,id,input.question,plan);
+   if(membership.writable)await audit(db,id,user.id,'assistant.lookup.'+plan.topic,id);
+   return {...result,mode:input.mode};
+  }));
  app.post('/api/workflows/callback',async(req,res)=>{
   if(!verifyCallback(req.get('x-pilot-timestamp'),req.get('x-pilot-signature'),res.locals.callbackBody)) throw new Denied(401,'Invalid workflow signature');
   const input=callbackInput.parse(req.body);
-  await pool.query('SELECT pilot.finish_workflow($1,$2,$3,$4)',[input.company,input.execution,input.status,input.error??null]);
+  if(input.result?.outputs!==undefined&&(typeof input.result.outputs!=='object'||input.result.outputs===null||Array.isArray(input.result.outputs)))
+   throw new Denied(400,'Workflow result outputs must be an object');
+  const external=input.result?.external_refs?.n8n_execution_id??null;
+  const {rows:[done]}=await pool.query<{ok:boolean}>(
+   'SELECT pilot.finish_workflow($1,$2,$3,$4,$5::jsonb,$6,false,$7) AS ok',
+   [input.company,input.execution,input.status,input.error??null,input.result?JSON.stringify(input.result):null,external,input.nonce]);
+  if(!done?.ok) throw new Denied(409,'Workflow callback was not applied');
   res.status(204).end();
  });
  app.post('/api/email/callback',async(req,res)=>{
@@ -148,7 +184,9 @@ export function createApp(pool: Pool, secure = false) {
    (SELECT count(*)::int FROM pilot.business_tasks WHERE company_id=$1 AND status IN ('pending','ready','running','paused')) AS open_tasks,
    (SELECT count(*)::int FROM pilot.business_tasks WHERE company_id=$1 AND status='failed') AS failed_tasks,
    (SELECT count(*)::int FROM pilot.business_tasks WHERE company_id=$1 AND status='completed') AS completed_tasks,
-   (SELECT count(*)::int FROM pilot.orchestration_cycles WHERE company_id=$1) AS cycles`,[id]);
+   (SELECT count(*)::int FROM pilot.orchestration_cycles WHERE company_id=$1) AS cycles,
+   (SELECT count(*)::int FROM pilot.workflow_executions WHERE company_id=$1 AND status IN ('queued','dispatching','accepted','uncertain')) AS workflow_queue,
+   (SELECT count(*)::int FROM pilot.products WHERE company_id=$1 AND quantity<=low_stock) AS inventory_alerts`,[id]);
   const {rows:events}=await db.query(`SELECT e.id,e.kind,e.status,e.priority,e.created_at,e.finished_at,e.attempts,e.error,e.next_attempt,
    d.action,d.reason,d.policy,d.result,d.supervisor_id,j.status AS supervisor_status
    FROM pilot.business_events e LEFT JOIN pilot.business_decisions d ON (e.company_id,e.id)=(d.company_id,d.event_id)
@@ -158,7 +196,7 @@ export function createApp(pool: Pool, secure = false) {
    WHERE company_id=$1 AND action='daily_review' ORDER BY created_at DESC LIMIT 2`,[id]);
   const {rows:objectives}=await db.query(`SELECT id,title,metric_key,target_value,current_value,status,priority,notes,updated_at
    FROM pilot.business_objectives WHERE company_id=$1 ORDER BY priority,title LIMIT 50`,[id]);
-  const {rows:tasks}=await db.query(`SELECT id,agent,title,status,priority,created_at,finished_at,error,result
+  const {rows:tasks}=await db.query(`SELECT id,event_id,agent,title,status,priority,created_at,started_at,finished_at,error,result
    FROM pilot.business_tasks WHERE company_id=$1 ORDER BY created_at DESC LIMIT 50`,[id]);
   const {rows:cycles}=await db.query(`SELECT id,event_id,stage,status,detail,created_at,finished_at
    FROM pilot.orchestration_cycles WHERE company_id=$1 ORDER BY created_at DESC LIMIT 40`,[id]);
@@ -166,7 +204,13 @@ export function createApp(pool: Pool, secure = false) {
    FROM pilot.learning_records WHERE company_id=$1 ORDER BY created_at DESC LIMIT 20`,[id]);
   const {rows:policyEvaluations}=await db.query(`SELECT id,agent,action_class,proposed_action,verdict,reason,event_id,task_id,created_at
    FROM pilot.policy_evaluations WHERE company_id=$1 ORDER BY created_at DESC LIMIT 40`,[id]);
-  return {settings:settings??null,metrics,events,reviews,objectives,tasks,cycles,learning,policyEvaluations,
+  const {rows:workflowExecutions}=await db.query(`SELECT w.id,w.action_key,w.status,w.error,w.authorization_verdict,w.event_id,w.updated_at,w.external_ref,w.attempt,
+   EXISTS(SELECT FROM pilot.approval_requests a WHERE (a.company_id,a.run_id)=(w.company_id,w.approval_run_id) AND a.status='pending') AS awaiting_approval,
+   (SELECT max(n.received_at) FROM pilot.workflow_callback_nonces n WHERE (n.company_id,n.execution_id)=(w.company_id,w.id)) AS callback_at
+   FROM pilot.workflow_executions w WHERE w.company_id=$1 ORDER BY w.updated_at DESC,w.id DESC LIMIT 50`,[id]);
+  const {rows:recentApprovals}=await db.query(`SELECT run_id,action,status,reason,created_at,decided_at FROM pilot.approval_requests
+   WHERE company_id=$1 ORDER BY coalesce(decided_at,created_at) DESC LIMIT 12`,[id]);
+  return {settings:settings??null,metrics,events,reviews,objectives,tasks,cycles,learning,policyEvaluations,workflowExecutions,recentApprovals,
    canConfigure:['company_owner','company_admin'].includes(membership.role),
    modelEnabled:process.env.ENABLE_AUTONOMOUS_MODEL_REVIEWS==='1'&&modelAvailable()};
  }));
@@ -311,7 +355,7 @@ export function createApp(pool: Pool, secure = false) {
    (SELECT count(*)::int FROM pilot.business_tasks WHERE company_id=$1 AND status='completed') AS completed_tasks,
    (SELECT count(*)::int FROM pilot.agent_runs WHERE company_id=$1 AND created_at>=now()-interval '24 hours') AS agent_runs_24h,
    (SELECT count(*)::int FROM pilot.social_deliveries WHERE company_id=$1 AND status IN ('queued','running')) AS social_queue,
-   (SELECT count(*)::int FROM pilot.workflow_executions WHERE company_id=$1 AND status IN ('queued','dispatching','accepted')) AS workflow_queue,
+   (SELECT count(*)::int FROM pilot.workflow_executions WHERE company_id=$1 AND status IN ('queued','dispatching','accepted','uncertain')) AS workflow_queue,
    (SELECT count(*)::int FROM pilot.provider_checks WHERE company_id=$1) AS provider_checks`,[id]);
   const {rows:objectives}=await db.query(`SELECT title,metric_key,target_value,current_value,status FROM pilot.business_objectives
    WHERE company_id=$1 AND status='active' ORDER BY priority LIMIT 10`,[id]);
@@ -320,7 +364,9 @@ export function createApp(pool: Pool, secure = false) {
   const {rows:nextEvents}=await db.query(`SELECT kind,priority,created_at,status FROM pilot.business_events
    WHERE company_id=$1 AND status='queued' ORDER BY priority DESC,created_at LIMIT 8`,[id]);
   const {rows:[subscription]}=await db.query(`SELECT p.label AS plan,s.status FROM pilot.subscriptions s JOIN pilot.plans p ON p.id=s.plan_id WHERE s.company_id=$1`,[id]);
-  return {autonomy:autonomy??null,metrics:ops,objectives,decisions,nextEvents,subscription:subscription??null,
+  const {rows:workflowExecutions}=await db.query(`SELECT id,action_key,status,error,authorization_verdict,updated_at
+   FROM pilot.workflow_executions WHERE company_id=$1 ORDER BY created_at DESC LIMIT 10`,[id]);
+  return {autonomy:autonomy??null,metrics:ops,objectives,decisions,nextEvents,subscription:subscription??null,workflowExecutions,
    canConfigure:['company_owner','company_admin'].includes(membership.role)};
  }));
  app.get('/api/notifications',authenticated(async(_req,db)=>{
@@ -566,26 +612,101 @@ export function createApp(pool: Pool, secure = false) {
   await audit(db,id,user.id,'approval.'+input.status,run);
   return decision;
  }));
+ app.get('/api/workflow-catalog',authenticated(async(_req,db)=>{
+  return (await db.query(`SELECT slug,version,category,title,description,default_path,event_kinds,action_key,min_verdict,template_path,status
+   FROM pilot.workflow_definitions WHERE status='active' ORDER BY category,slug`)).rows;
+ }));
  app.get('/api/companies/:company/workflows',authenticated(async(req,db)=>{
   const id=await company(req,db,true);
-  return {configured:n8nConfigured(),connection:await n8nHealth(),canManage:(await db.query('SELECT pilot.can_approve($1) AS allowed',[id])).rows[0].allowed,
-   workflows:(await db.query('SELECT id,name,path,enabled FROM pilot.workflows WHERE company_id=$1 ORDER BY name',[id])).rows,
+  const canManage=Boolean((await db.query('SELECT pilot.can_approve($1) AS allowed',[id])).rows[0].allowed);
+  return {configured:n8nConfigured(),connection:await n8nHealth(),canManage,
+   catalog:(await db.query(`SELECT slug,version,category,title,action_key,default_path,min_verdict,event_kinds
+    FROM pilot.workflow_definitions WHERE status='active' ORDER BY category,slug`)).rows,
+   workflows:(await db.query(`SELECT id,name,path,enabled,definition_slug,definition_version,config,
+    CASE WHEN $2 THEN n8n_workflow_ref ELSE NULL END AS n8n_workflow_ref
+    FROM pilot.workflows WHERE company_id=$1 ORDER BY name`,[id,canManage])).rows,
+   bindings:(await db.query(`SELECT action_key,workflow_id,enabled,max_attempts,timeout_seconds,payload_schema_version
+    FROM pilot.workflow_action_bindings WHERE company_id=$1 ORDER BY action_key`,[id])).rows,
    runs:(await db.query(`SELECT r.id,r.task FROM pilot.supervisor_runs r JOIN pilot.supervisor_jobs j ON (j.company_id,j.run_id)=(r.company_id,r.id)
     WHERE r.company_id=$1 AND r.action='draft' AND r.suggested_action IS NULL AND j.status='completed' ORDER BY r.created_at DESC LIMIT 50`,[id])).rows,
-   executions:(await db.query('SELECT id,workflow_id,run_id,status,error,updated_at FROM pilot.workflow_executions WHERE company_id=$1 ORDER BY created_at DESC LIMIT 50',[id])).rows};
+   executions:(await db.query(`SELECT id,workflow_id,run_id,event_id,action_key,status,error,authorization_verdict,external_ref,updated_at
+    FROM pilot.workflow_executions WHERE company_id=$1 ORDER BY created_at DESC LIMIT 50`,[id])).rows};
+ }));
+ app.post('/api/companies/:company/workflows/bindings/from-catalog',authenticated(async(req,db,user)=>{
+  const id=await company(req,db,true);
+  if(!(await db.query('SELECT pilot.can_approve($1) AS allowed',[id])).rows[0].allowed) throw new Denied(403,'Company administrator required');
+  const input=z.object({definition_slug:z.string().regex(/^[a-z0-9_]{1,80}$/),version:z.number().int().min(1).max(1000).optional()}).parse(req.body);
+  const {rows:[definition]}=await db.query(`SELECT slug,version,title,default_path,action_key,payload_schema_version
+   FROM pilot.workflow_definitions WHERE slug=$1 AND status='active' AND ($2::int IS NULL OR version=$2)
+   ORDER BY version DESC LIMIT 1`,[input.definition_slug,input.version??null]);
+  if(!definition) throw new Denied(404,'Workflow catalog entry unavailable');
+  const {rows:[existing]}=await db.query('SELECT id FROM pilot.workflows WHERE company_id=$1 AND path=$2',[id,definition.default_path]);
+  const workflow=existing??(await db.query(`INSERT INTO pilot.workflows(company_id,name,path,definition_slug,definition_version)
+   VALUES($1,$2,$3,$4,$5) RETURNING id,name,path,enabled,definition_slug,definition_version`,
+   [id,definition.title,definition.default_path,definition.slug,definition.version])).rows[0];
+  if(existing) await db.query(`UPDATE pilot.workflows SET definition_slug=coalesce(definition_slug,$3),definition_version=coalesce(definition_version,$4)
+   WHERE company_id=$1 AND id=$2`,[id,existing.id,definition.slug,definition.version]);
+  await db.query(`INSERT INTO pilot.workflow_action_bindings(company_id,action_key,workflow_id,enabled,payload_schema_version)
+   VALUES($1,$2,$3,false,$4) ON CONFLICT(company_id,action_key) DO NOTHING`,
+   [id,definition.action_key,workflow.id,definition.payload_schema_version]);
+  const {rows:[binding]}=await db.query(`SELECT action_key,workflow_id,enabled,max_attempts,timeout_seconds
+   FROM pilot.workflow_action_bindings WHERE company_id=$1 AND action_key=$2`,[id,definition.action_key]);
+  await audit(db,id,user.id,'workflow.bound',workflow.id);
+  return {workflow,binding};
+ },201));
+ app.get('/api/companies/:company/workflows/bindings',authenticated(async(req,db)=>{
+  const id=await company(req,db,true);
+  return (await db.query(`SELECT b.action_key,b.workflow_id,b.enabled,b.max_attempts,b.timeout_seconds,w.name,w.path,w.enabled AS workflow_enabled
+   FROM pilot.workflow_action_bindings b JOIN pilot.workflows w ON (w.company_id,w.id)=(b.company_id,b.workflow_id)
+   WHERE b.company_id=$1 ORDER BY b.action_key`,[id])).rows;
+ }));
+ app.put('/api/companies/:company/workflows/bindings/:actionKey',authenticated(async(req,db,user)=>{
+  const id=await company(req,db,true);
+  if(!(await db.query('SELECT pilot.can_approve($1) AS allowed',[id])).rows[0].allowed) throw new Denied(403,'Company administrator required');
+  const actionKey=z.string().regex(/^[a-z0-9_]{1,80}$/).parse(req.params.actionKey);
+  const input=z.object({
+   workflow_id:uuid,
+   enabled:z.boolean(),
+   max_attempts:z.number().int().min(1).max(5).optional(),
+   timeout_seconds:z.number().int().min(30).max(3600).optional(),
+  }).parse(req.body);
+  const {rows:[row]}=await db.query(`INSERT INTO pilot.workflow_action_bindings(company_id,action_key,workflow_id,enabled,max_attempts,timeout_seconds)
+   VALUES($1,$2,$3,$4,coalesce($5,3),coalesce($6,300))
+   ON CONFLICT(company_id,action_key) DO UPDATE SET workflow_id=EXCLUDED.workflow_id,enabled=EXCLUDED.enabled,
+    max_attempts=coalesce($5,pilot.workflow_action_bindings.max_attempts),
+    timeout_seconds=coalesce($6,pilot.workflow_action_bindings.timeout_seconds)
+   RETURNING action_key,workflow_id,enabled,max_attempts,timeout_seconds`,
+   [id,actionKey,input.workflow_id,input.enabled,input.max_attempts??null,input.timeout_seconds??null]);
+  await audit(db,id,user.id,'workflow.bound',input.workflow_id);
+  return row;
  }));
  app.post('/api/companies/:company/workflows',authenticated(async(req,db,user)=>{
   const id=await company(req,db,true);
-  const input=z.object({name:text,path:z.string().regex(/^[A-Za-z0-9_-]{1,120}$/)}).parse(req.body);
-  const {rows:[workflow]}=await db.query('INSERT INTO pilot.workflows(company_id,name,path) VALUES($1,$2,$3) RETURNING id,name,path,enabled',[id,input.name,input.path]);
+  const input=z.object({name:text,path:z.string().regex(/^[A-Za-z0-9_-]{1,120}$/),
+   definition_slug:z.string().regex(/^[a-z0-9_]{1,80}$/).optional(),
+   definition_version:z.number().int().min(1).max(1000).optional(),
+   n8n_workflow_ref:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/).optional(),
+   config:z.record(z.string(),z.unknown()).optional()}).parse(req.body);
+  if((input.definition_slug===undefined)!==(input.definition_version===undefined)) throw new Denied(400,'Catalog slug and version are set together');
+  const {rows:[workflow]}=await db.query(`INSERT INTO pilot.workflows(company_id,name,path,definition_slug,definition_version,n8n_workflow_ref,config)
+   VALUES($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING id,name,path,enabled,definition_slug,definition_version`,
+   [id,input.name,input.path,input.definition_slug??null,input.definition_version??null,input.n8n_workflow_ref??null,JSON.stringify(input.config??{})]);
   await audit(db,id,user.id,'workflow.registered',workflow.id);
   return workflow;
  },201));
  app.put('/api/companies/:company/workflows/:workflow',authenticated(async(req,db,user)=>{
   const id=await company(req,db,true);
   const workflow=uuid.parse(req.params.workflow);
-  const enabled=z.boolean().parse(req.body.enabled);
-  const {rows:[row]}=await db.query('UPDATE pilot.workflows SET enabled=$3 WHERE company_id=$1 AND id=$2 RETURNING id,enabled',[id,workflow,enabled]);
+  const input=z.object({
+   enabled:z.boolean(),
+   n8n_workflow_ref:z.string().regex(/^[A-Za-z0-9_.:-]{1,120}$/).nullable().optional(),
+   config:z.record(z.string(),z.unknown()).optional(),
+  }).parse(req.body);
+  const {rows:[row]}=await db.query(`UPDATE pilot.workflows SET enabled=$3,
+   n8n_workflow_ref=CASE WHEN $4::boolean THEN $5 ELSE n8n_workflow_ref END,
+   config=CASE WHEN $6::boolean THEN $7::jsonb ELSE config END
+   WHERE company_id=$1 AND id=$2 RETURNING id,enabled`,
+   [id,workflow,input.enabled,input.n8n_workflow_ref!==undefined,input.n8n_workflow_ref??null,input.config!==undefined,JSON.stringify(input.config??{})]);
   if(!row) throw new Denied(404,'Editable workflow unavailable');
   await audit(db,id,user.id,'workflow.configured',workflow);
   return row;
@@ -602,7 +723,10 @@ export function createApp(pool: Pool, secure = false) {
    if(saved.workflow_id!==workflow||saved.run_id!==input.run_id)throw new Denied(409,'Execution identifier already used');
    return saved;
   }
-  const {rows:[row]}=await db.query('INSERT INTO pilot.workflow_executions(company_id,id,workflow_id,run_id) VALUES($1,$2,$3,$4) RETURNING id,workflow_id,run_id,status',[id,input.id,workflow,input.run_id]);
+  const {rows:[row]}=await db.query(`SELECT out_id AS id,out_workflow AS workflow_id,out_run AS run_id,out_status AS status
+   FROM pilot.enqueue_workflow_execution($1,$2,'manual_draft_dispatch',$3,$4,NULL,NULL,NULL,NULL,$5,'manual_draft','{}'::jsonb)`,
+   [id,input.id,workflow,input.run_id,input.id]);
+  if(!row) throw new Denied(403,'Workflow execution was not authorized');
   await audit(db,id,user.id,'workflow.queued',row.id);
   return row;
  },201));
@@ -854,7 +978,7 @@ export function createApp(pool: Pool, secure = false) {
   if(error instanceof z.ZodError) return res.status(400).json({error:'Check required fields and formats'});
   const code=(error as {code?:string,type?:string}).code;
   if(code==='42501') return res.status(403).json({error:'Insufficient permissions'});
-  if(code==='P0001'&&error instanceof Error&&error.message.startsWith('Company ')) return res.status(409).json({error:error.message});
+  if(code==='P0001'&&error instanceof Error&&(error.message.startsWith('Company ')||error.message==='Execution identifier already used')) return res.status(409).json({error:error.message});
   if(code==='23505') return res.status(409).json({error:'Record already exists'});
   if(code==='23503') return res.status(400).json({error:'Referenced record unavailable'});
   if((error as {type?:string}).type==='entity.parse.failed') return res.status(400).json({error:'Malformed JSON'});
